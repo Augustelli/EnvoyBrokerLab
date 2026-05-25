@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: demo-postgres
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: demo-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  envoy:
+    image: envoyproxy/envoy:v1.31-latest
+    container_name: demo-envoy
+    ports:
+      - "10000:10000"
+      - "9901:9901"
+    volumes:
+      - ./envoy/bootstrap.yaml:/etc/envoy/bootstrap.yaml:ro
+      - ./envoy/dynamic:/etc/envoy/dynamic
+    command:
+      - envoy
+      - -c
+      - /etc/envoy/bootstrap.yaml
+      - --log-level
+      - info
+    depends_on:
+      - service-a
+      - service-b
+
+  broker:
+    build:
+      context: ./broker
+    container_name: demo-broker
+    environment:
+      DATABASE_URL: postgresql://platform:platform@postgres:5432/platform
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./worker
+    container_name: demo-worker
+    environment:
+      DATABASE_URL: postgresql://platform:platform@postgres:5432/platform
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      CONTROL_PLANE_URL: http://control-plane:8090
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      control-plane:
+        condition: service_started
+
+  control-plane:
+    build:
+      context: ./control-plane
+    container_name: demo-control-plane
+    environment:
+      DATABASE_URL: postgresql://platform:platform@postgres:5432/platform
+      ENVOY_DYNAMIC_DIR: /envoy-dynamic
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./envoy/dynamic:/envoy-dynamic
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  service-a:
+    build:
+      context: ./backend
+    container_name: demo-service-a
+    environment:
+      SERVICE_NAME: service-a
+    ports:
+      - "5001:5000"
+
+  service-b:
+    build:
+      context: ./backend
+    container_name: demo-service-b
+    environment:
+      SERVICE_NAME: service-b
+    ports:
+      - "5002:5000"
+
+volumes:
+  postgres-data:

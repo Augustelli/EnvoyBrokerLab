@@ -1,0 +1,18 @@
+node:
+  id: local-envoy-1
+  cluster: local-demo
+
+dynamic_resources:
+  cds_config:
+    path_config_source:
+      path: /etc/envoy/dynamic/cds.yaml
+
+  lds_config:
+    path_config_source:
+      path: /etc/envoy/dynamic/lds.yaml
+
+admin:
+  address:
+    socket_address:
+      address: 0.0.0.0
+      port_value: 9901

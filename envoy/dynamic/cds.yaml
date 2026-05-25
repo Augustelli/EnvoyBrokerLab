@@ -1,0 +1,31 @@
+version_info: '1779725434'
+resources:
+- '@type': type.googleapis.com/envoy.config.cluster.v3.Cluster
+  name: service-a
+  connect_timeout: 1s
+  type: STRICT_DNS
+  lb_policy: ROUND_ROBIN
+  load_assignment:
+    cluster_name: service-a
+    endpoints:
+    - lb_endpoints:
+      - endpoint:
+          address:
+            socket_address:
+              address: service-a
+              port_value: 5000
+- '@type': type.googleapis.com/envoy.config.cluster.v3.Cluster
+  name: service-b
+  connect_timeout: 1s
+  type: STRICT_DNS
+  lb_policy: ROUND_ROBIN
+  load_assignment:
+    cluster_name: service-b
+    endpoints:
+    - lb_endpoints:
+      - endpoint:
+          address:
+            socket_address:
+              address: service-b
+              port_value: 5000
+type_url: type.googleapis.com/envoy.config.cluster.v3.Cluster
